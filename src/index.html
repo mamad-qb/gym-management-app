@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gym Management System</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+<!-- صفحه ورود امن (انتخاب حساب کاربری + رمز) -->
+<div id="loginScreen">
+  <div class="login-card">
+<div class="login-emblem" style="overflow:hidden;display:flex;align-items:center;justify-content:center;">
+      <img data-brand-logo style="display:none;width:100%;height:100%;object-fit:contain;" />
+      <span data-brand-fallback>🏋️</span>
+    </div>
+    <h1 class="brand" data-brand-name>Private Fitness Studio</h1>
+    <div class="brand-sub" data-brand-tagline>سامانه اختصاصی مدیریت، زمان‌بندی و آنالیز عملکرد</div>
+
+    <div style="margin-bottom:12px;">
+      <label for="loginUserSelect">حساب کاربری</label>
+      <select id="loginUserSelect" onchange="document.getElementById('pinInput').focus()"></select>
+    </div>
+
+    <div>
+      <label for="pinInput">رمز عبور</label>
+      <input id="pinInput" type="password" autocomplete="off" placeholder="رمز عبور خود را وارد کنید" onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+
+    <button id="btnLoginSubmit" class="btn btn-lg" style="width:100%;margin-top:16px;" onclick="doLogin()">ورود به سامانه</button>
+    <div id="loginErr" class="err-text"></div>
+    <div class="dev-credit">طراحی و توسعه: محمد قربانزاده بهادری</div>
+  </div>
+</div>
+
+<!-- منوی کناری -->
+<aside>
+<div class="aside-head" style="display:flex;align-items:center;gap:10px;">
+    <img data-brand-logo style="display:none;width:36px;height:36px;object-fit:contain;border-radius:8px;" />
+    <div>
+      <div class="brand" data-brand-name style="font-size:21px;">Private Fitness Studio</div>
+      <div class="brand-sub" data-brand-tagline style="margin:2px 0 0;">Personal Training & Analytics</div>
+    </div>
+  </div>
+  <div id="roleBadge" class="role-badge"></div>
+
+  <nav class="nav-list">
+    <button class="nav-btn active" id="navDash" onclick="switchTab('dash')">داشبورد امروز</button>
+    <button class="nav-btn" id="navCal" onclick="switchTab('cal')">جدول هفتگی باشگاه</button>
+    <button class="nav-btn" id="navStudents" onclick="switchTab('students')">شاگردان و پرونده</button>
+    <button class="nav-btn finance-only hidden" id="navFinance" onclick="switchTab('finance')">مالی و شهریه</button>
+    <button class="nav-btn" id="navHolidays" onclick="switchTab('holidays')">تعطیلات رسمی</button>
+    <button class="nav-btn system-only hidden" id="navUsers" onclick="switchTab('users')">کاربران و دسترسی‌ها</button>
+    <button class="nav-btn system-only hidden" id="navSystem" onclick="switchTab('system')">بکاپ، اکسل و وقایع</button>
+  </nav>
+
+  <button class="btn btn-ghost" style="width:100%;margin-top:auto;" onclick="doLogout()">قفل و خروج</button>
+  <div class="dev-credit" style="margin-top:6px;">طراحی و توسعه: محمد قربانزاده بهادری</div>
+</aside>
+
+<!-- محتوای اصلی -->
+<main>
+  <div id="statusToast" class="toast hidden"></div>
+
+  <!-- ================= تب ۱: داشبورد امروز ================= -->
+  <section id="tab-dash">
+    <div class="panel">
+      <div class="panel-title">
+        <span>داشبورد امروز — <span id="dashToday" class="accent"></span></span>
+        <div class="row-actions" style="align-items:center;">
+          <span id="dashWeekRange" class="muted-sm"></span>
+          <span id="clockBadge" class="badge badge-muted mono" style="font-size:11px;">در حال بررسی ساعت...</span>
+          <button class="btn btn-ghost btn-sm" onclick="checkClockStatus(true)">بررسی ساعت</button>
+          <button class="btn btn-sm" id="btnOpenMgmtReport" onclick="openMgmtReportModal()">گزارش مدیریتی باشگاه (A4)</button>
+        </div>
+      </div>
+
+      <div id="clockAlertBanner" class="hidden" style="margin-bottom:14px;padding:10px 14px;border-radius:10px;background:rgba(224,108,104,0.16);border:1px solid #E06C68;color:#ffd5d4;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <span id="clockAlertText"></span>
+        <button class="btn btn-danger btn-sm" onclick="checkClockStatus(true)">تلاش مجدد</button>
+      </div>
+
+      <div class="grid-4">
+        <div class="stat-box"><div class="lbl">شاگردان فعال</div><div class="val mono" id="stActive">0</div></div>
+        <div class="stat-box"><div class="lbl">کل جلسات این هفته</div><div class="val mono" id="stWeekTotal">0</div><div class="sub" id="stWeekEdu"></div></div>
+        <div class="stat-box"><div class="lbl">تمدیدی هفته / عقب‌افتاده</div><div class="val mono" id="stRenewals">0 / 0</div></div>
+        <div class="stat-box"><div class="lbl">شاگردان با ۲ جلسه آخر</div><div class="val mono" id="stLastTwo">0</div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-title">جلسات امروز (ثبت حضور سریع)</div>
+        <div id="todaySessionsList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">تمدیدی‌ها و ۲ جلسه آخر (کسر خودکار)</div>
+        <div id="renewalsList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= تب ۲: جدول هفتگی باشگاه ================= -->
+  <section id="tab-cal" class="hidden">
+    <div class="panel">
+      <div class="panel-title">
+        <span>جدول هفتگی باشگاه — <span id="calRange" class="accent"></span></span>
+        <div class="row-actions">
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(-1)">هفته قبل</button>
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(0)">این هفته</button>
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(1)">هفته بعد</button>
+        </div>
+      </div>
+      <div class="cal-wrap"><table class="cal-table" id="calTable"></table></div>
+    </div>
+
+    <div id="eduModal" class="panel hidden">
+      <div class="panel-title" style="color:var(--edu);">
+        <span>ثبت سریع جلسه آموزش — <span id="eduSlotLabel" class="mono"></span></span>
+      </div>
+      <div class="grid-4">
+        <div><label>نام و نام خانوادگی</label><input id="eName" placeholder="نام فرد" /></div>
+        <div><label>شماره تماس</label><input id="ePhone" placeholder="09..." /></div>
+        <div><label>توضیحات</label><input id="eNotes" placeholder="مثلاً ارزیابی اولیه" /></div>
+        <div class="row-actions" style="align-items:end;">
+          <button class="btn" onclick="submitEdu(this)">ثبت آموزش</button>
+          <button class="btn btn-ghost" onclick="closeEduModal()">بستن</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= تب ۳: شاگردان و پرونده ================= -->
+  <section id="tab-students" class="hidden">
+
+    <!-- فرم ثبت / ویرایش شاگرد (با سن، قد، وزن پایه و تیک تعطیلات) -->
+    <div id="studentFormPanel" class="panel hidden">
+      <div class="panel-title" id="stFormTitle" style="color:var(--gold-bright);">ثبت شاگرد جدید</div>
+      <div class="grid-4">
+        <div><label>نام</label><input id="sFirst" placeholder="نام" /></div>
+        <div><label>نام خانوادگی</label><input id="sLast" placeholder="نام خانوادگی" /></div>
+        <div><label>جنسیت</label><select id="sGender"><option value="male">آقا</option><option value="female">خانم</option></select></div>
+        <div><label>شماره تماس</label><input id="sPhone" placeholder="09..." /></div>
+
+        <div><label>سن (سال)</label><input id="sAge" type="number" min="0" max="120" placeholder="مثلاً 32" /></div>
+        <div><label>قد (cm)</label><input id="sHeight" type="number" step="0.5" min="0" placeholder="مثلاً 178" /></div>
+        <div><label>وزن پایه (kg)</label><input id="sBaseWeight" type="number" step="0.1" min="0" placeholder="مثلاً 80.5" /></div>
+        <div><label>نوع برنامه</label><select id="sProg"><option value="خصوصی">خصوصی</option><option value="عمومی">عمومی</option></select></div>
+
+        <div>
+          <label>الگوی حضور</label>
+          <select id="sPattern" onchange="toggleCustomDays('sPattern','sCustomWrap')">
+            <option value="زوج">زوج (ش/د/چ)</option>
+            <option value="فرد">فرد (ی/س/پ)</option>
+            <option value="سفارشی">سفارشی</option>
+          </select>
+        </div>
+        <div>
+          <label>ساعت تمرین</label>
+          <select id="sTime">
+            <option>08:00</option><option>09:30</option><option>11:00</option>
+            <option>12:30</option><option>14:00</option><option>15:30</option>
+            <option>17:00</option><option>18:30</option><option>20:00</option>
+          </select>
+        </div>
+        <div><label>تعداد جلسات دوره</label><input id="sSessions" type="number" value="12" min="1" /></div>
+        <div id="sShiftWrap">
+          <label>اولویت شیفت</label>
+          <select id="sShiftPref"><option value="auto">خودکار</option><option value="1">شیفت ۱</option><option value="2">شیفت ۲</option></select>
+        </div>
+      </div>
+
+      <div id="sCustomWrap" class="hidden" style="margin-top:12px;">
+        <label>روزهای سفارشی (مثلاً: شنبه دوشنبه پنجشنبه)</label>
+        <input id="sCustomDays" placeholder="شنبه دوشنبه چهارشنبه" />
+      </div>
+
+      <div class="grid-2" style="margin-top:12px;">
+        <div id="sStartWrap"><label>تاریخ شروع شمسی (خالی = امروز)</label><input id="sStart" placeholder="1405/10/03" /></div>
+        <div><label>ملاحظات پزشکی / آسیب‌دیدگی</label><input id="sMed" placeholder="در صورت وجود بنویسید" /></div>
+      </div>
+
+      <label class="check-row" style="margin-top:12px;">
+        <input id="sIncludeHolidays" type="checkbox" />
+        <span>ثبت جلسات این شاگرد در روزهای تعطیل رسمی هم مجاز باشد (تعطیلات را رد نکند)</span>
+      </label>
+
+      <div id="studentSchedulePreview" class="preview-box hidden"></div>
+
+      <div class="row-actions" style="margin-top:14px;">
+        <button id="btnPreviewNewSt" class="btn btn-ghost" onclick="previewNewStudentSchedule()">پیش‌نمایش چیدمان و تداخل‌ها</button>
+        <button class="btn" onclick="submitStudentForm(this)">ذخیره شاگرد</button>
+        <button class="btn btn-ghost" onclick="closeStudentForm()">بستن</button>
+      </div>
+    </div>
+
+    <div class="split">
+      <!-- ستون راست: لیست شاگردان با اسکرول مستقل -->
+      <div class="panel student-list-panel">
+        <div class="panel-title">
+          <span>لیست شاگردان</span>
+          <button id="btnOpenNewSt" class="btn btn-sm" onclick="openStudentForm(null)">+ جدید</button>
+        </div>
+        <div class="pill-bar" style="margin-bottom:10px;">
+          <span class="pill active" id="pillActiveSt" onclick="setStudentArchiveMode(false)">فعال</span>
+          <span class="pill" id="pillArchSt" onclick="setStudentArchiveMode(true)">آرشیو</span>
+        </div>
+        <input id="studentSearch" placeholder="جستجو بر اساس نام، کد یا شماره..." oninput="renderStudentList()" style="margin-bottom:10px;" />
+        <div id="studentList" class="student-list-scroll"></div>
+      </div>
+
+      <!-- ستون چپ: پرونده شاگرد -->
+      <div>
+        <div id="emptyState" class="panel empty-panel">
+          یک شاگرد را از لیست انتخاب کنید تا اطلاعات پرونده، جلسات و بخش‌های مجاز نمایش داده شود.
+        </div>
+
+        <div id="dossier" class="hidden">
+          <!-- هدر پرونده + اطلاعات پایه -->
+          <div class="panel">
+            <div class="dossier-head">
+              <div>
+                <h2 id="dName" class="dossier-title"></h2>
+                <div id="dMeta" class="muted-sm" style="margin-top:4px;"></div>
+                <div id="dBaseStats" class="base-chips"></div>
+                <div id="dAccessNotice" class="access-banner hidden"></div>
+                <div id="dMedNote" class="med-banner hidden"></div>
+              </div>
+              <div class="row-actions">
+                <button id="btnExportA4" class="btn btn-sm" onclick="exportProReport(this)">گزارش بادی آنالیز A4</button>
+                <button id="btnExportSchedule" class="btn btn-ghost btn-sm" onclick="exportScheduleReport(this)">خلاصه جلسات A4</button>
+                <button id="btnRenewSt" class="btn btn-ghost btn-sm" onclick="openRenewModal(selectedStudent)">تمدید دوره</button>
+                <button id="btnEditSt" class="btn btn-ghost btn-sm" onclick="openStudentForm(selectedStudent)">ویرایش</button>
+                <button id="btnArchiveSt" class="btn btn-ghost btn-sm" onclick="toggleArchiveStudent()">آرشیو</button>
+                <button id="btnDelSt" class="btn btn-danger btn-sm system-only" onclick="deleteCurrentStudent()">حذف کامل</button>
+              </div>
+            </div>
+
+            <!-- زیرتب‌های پرونده -->
+            <div class="subtab-bar">
+              <button class="subtab active" id="subBtnPlans" onclick="switchDossierTab('plans')">برنامه تمرینی و ثبت سریع</button>
+              <button class="subtab" id="subBtnBody" onclick="switchDossierTab('body')">بادی آنالیز و نمودار</button>
+              <button class="subtab" id="subBtnSchedule" onclick="switchDossierTab('schedule')">جلسات، فریز و جابه‌جایی</button>
+              <button class="subtab finance-only hidden" id="subBtnFinance" onclick="switchDossierTab('finance')">مالی و شهریه</button>
+            </div>
+          </div>
+
+          <!-- ===== زیرتب ۱: برنامه تمرینی (پلن ۱/۲/۳)، ثبت سریع و نمودار حرکات ===== -->
+          <div id="sub-plans">
+            <div class="panel">
+              <div class="panel-title">
+                <span>برنامه تمرینی فعال و ثبت سریع جلسه</span>
+                <div class="row-actions">
+                  <button class="btn btn-ghost btn-sm" id="btnEditActivePlan" onclick="openPlanBuilder(false)">ویرایش پلن فعلی</button>
+                  <button class="btn btn-sm" onclick="openPlanBuilder(true)">+ ساخت برنامه جدید</button>
+                </div>
+              </div>
+
+              <div id="planHistoryBar" class="plan-history-bar hidden"></div>
+              <div id="planDayPills" class="pill-bar"></div>
+              <div id="quickLogArea"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title"><span>ثبت تکی حرکت (خارج از پلن)</span></div>
+              <div class="grid-4">
+                <div><label>نام حرکت</label><input id="wEx" list="exSuggestions" placeholder="مثلاً اسکوات هالتر" /><datalist id="exSuggestions"></datalist></div>
+                <div><label>تاریخ شمسی (خالی = امروز)</label><input id="wDate" placeholder="1405/10/03" /></div>
+                <div><label>ست</label><input id="wSets" type="number" value="3" min="1" /></div>
+                <div><label>تکرار</label><input id="wReps" type="number" value="10" min="1" /></div>
+              </div>
+              <div class="grid-3" style="margin-top:10px;align-items:end;">
+                <div><label>وزنه نهایی (kg)</label><input id="wWeight" type="number" step="0.5" value="20" /></div>
+                <div>
+                  <label>فشار / کیفیت</label>
+                  <select id="wRir"><option>راحت</option><option selected>استاندارد</option><option>نزدیک ناتوانی</option><option>درد/محدودیت</option></select>
+                </div>
+                <div><button class="btn" style="width:100%;" onclick="saveSingleWorkout(this)">ثبت تک‌حرکت</button></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">
+                <span>نمودار پیشرفت حرکات تکراری (وزنه و 1RM تخمینی)</span>
+                <select id="exRangeFilter" style="width:175px;padding:6px 10px;font-size:12px;" onchange="renderExerciseChart()">
+                  <option value="12">۶ هفته / ۱۲ جلسه اخیر</option>
+                  <option value="999">کل تاریخچه حرکت</option>
+                </select>
+              </div>
+              <div class="pill-bar" id="exercisePills"></div>
+              <div class="grid-4" id="exKpis" style="margin-bottom:14px;"></div>
+              <div class="chart-box" id="exerciseChartBox"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">تاریخچه لاگ تمرینات</div>
+              <div class="table-wrap">
+                <table class="simple">
+                  <thead><tr><th>تاریخ</th><th>حرکت</th><th>ست×تکرار</th><th>وزنه</th><th>1RM تخمینی</th><th>حجم</th><th>فشار</th><th>حذف</th></tr></thead>
+                  <tbody id="workoutBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== زیرتب ۲: بادی آنالیز و نمودار ===== -->
+          <div id="sub-body" class="hidden">
+            <div class="panel">
+              <div class="panel-title">
+                <span>داشبورد ترکیب بدنی (Body Analysis)</span>
+                <div class="pill-bar" style="margin:0;" id="bodyChartPills">
+                  <span class="pill active" onclick="setBodyMetricChart('weight_kg', this)">وزن (kg)</span>
+                  <span class="pill" onclick="setBodyMetricChart('smm_kg', this)">عضله (SMM)</span>
+                  <span class="pill" onclick="setBodyMetricChart('pbf_percent', this)">چربی (%)</span>
+                  <span class="pill" onclick="setBodyMetricChart('waist_cm', this)">دور شکم (cm)</span>
+                  <span class="pill" onclick="setBodyMetricChart('visceral_fat', this)">چربی احشایی</span>
+                </div>
+              </div>
+              <div class="grid-4" id="bodyKpis" style="margin-bottom:14px;"></div>
+              <div class="chart-box" id="bodyChartBox"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">ثبت آنالیز بدنی جدید</div>
+              <div class="grid-4">
+                <div><label>تاریخ شمسی (خالی = امروز)</label><input id="bDate" placeholder="1405/10/03" /></div>
+                <div><label>قد (cm)</label><input id="bHeight" type="number" step="0.5" /></div>
+                <div><label>وزن (kg)</label><input id="bWeight" type="number" step="0.1" /></div>
+                <div><label>سن</label><input id="bAge" type="number" /></div>
+                <div><label>چربی احشایی</label><input id="bVisceral" type="number" step="0.5" /></div>
+                <div><label>دور شکم (cm)</label><input id="bWaist" type="number" step="0.5" /></div>
+                <div><label>توده عضلانی SMM (kg)</label><input id="bSmm" type="number" step="0.1" /></div>
+                <div><label>درصد چربی PBF (%)</label><input id="bPbf" type="number" step="0.1" /></div>
+              </div>
+              <div style="margin-top:14px;"><button class="btn" onclick="saveMetric(this)">ثبت آنالیز بدنی</button></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">دیتا تیبل تاریخچه بادی آنالیز</div>
+              <div class="table-wrap">
+                <table class="simple">
+                  <thead><tr><th>تاریخ</th><th>وزن</th><th>عضله (SMM)</th><th>چربی %</th><th>احشایی</th><th>دور شکم</th><th>BMI</th><th>WHtR</th><th>حذف</th></tr></thead>
+                  <tbody id="metricBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== زیرتب ۳: جلسات، فریز، جابه‌جایی گروهی و تک‌جلسه جبرانی ===== -->
+          <div id="sub-schedule" class="hidden">
+            <div id="scheduleActionsGrid" class="grid-3" style="margin-bottom:16px;">
+              <!-- کارت فریز دوره -->
+              <div class="panel" style="margin-bottom:0;">
+                <div class="panel-title" style="color:var(--edu);">فریز (معلق‌سازی) دوره</div>
+                <div style="display:grid;gap:10px;">
+                  <div><label>تاریخ شروع فریز (شمسی، خالی = امروز)</label><input id="frStart" placeholder="1405/10/05" /></div>
+                  <div><label>تعداد روز فریز</label><input id="frDays" type="number" value="7" min="1" max="180" /></div>
+                  <div><label>دلیل (سفر، بیماری و ...)</label><input id="frReason" placeholder="سفر کاری" /></div>
+                  <div class="row-actions">
+                    <button class="btn btn-ghost btn-sm" onclick="previewFreezeAction()">پیش‌نمایش</button>
+                    <button class="btn btn-sm" onclick="applyFreezeAction(this)">اعمال فریز</button>
+                  </div>
+                </div>
+                <div id="freezePreviewBox" class="preview-box hidden"></div>
+              </div>
+
+              <!-- کارت جابه‌جایی گروهی جلسات آینده -->
+              <div class="panel" style="margin-bottom:0;">
+                <div class="panel-title" style="color:var(--gold-bright);">جابه‌جایی گروهی جلسات آینده</div>
+                <div style="display:grid;gap:10px;">
+                  <div><label>تاریخ شروع جدید (شمسی)</label><input id="brStart" placeholder="خالی = امروز" /></div>
+                  <div class="grid-2">
+                    <div>
+                      <label>الگوی جدید</label>
+                      <select id="brPattern"><option value="زوج">زوج</option><option value="فرد">فرد</option></select>
+                    </div>
+                    <div>
+                      <label>ساعت جدید</label>
+                      <select id="brTime">
+                        <option>08:00</option><option>09:30</option><option>11:00</option>
+                        <option>12:30</option><option>14:00</option><option>15:30</option>
+                        <option>17:00</option><option>18:30</option><option>20:00</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label>اولویت شیفت</label>
+                    <select id="brShift"><option value="auto">خودکار</option><option value="1">شیفت ۱</option><option value="2">شیفت ۲</option></select>
+                  </div>
+                  <div class="row-actions">
+                    <button class="btn btn-ghost btn-sm" onclick="previewBulkReschedule()">پیش‌نمایش</button>
+                    <button class="btn btn-sm" onclick="applyBulkReschedule(this)">اعمال جابه‌جایی</button>
+                  </div>
+                </div>
+                <div id="bulkPreviewBox" class="preview-box hidden"></div>
+              </div>
+
+              <!-- کارت افزودن تک‌جلسه جبرانی -->
+              <div class="panel" style="margin-bottom:0;">
+                <div class="panel-title" style="color:var(--ok);">+ افزودن تک‌جلسه جبرانی</div>
+                <div style="display:grid;gap:10px;">
+                  <div><label>تاریخ شمسی (خالی = امروز)</label><input id="ssDate" placeholder="1405/10/06" /></div>
+                  <div>
+                    <label>ساعت جلسه</label>
+                    <select id="ssTime">
+                      <option>08:00</option><option>09:30</option><option>11:00</option>
+                      <option>12:30</option><option>14:00</option><option>15:30</option>
+                      <option>17:00</option><option>18:30</option><option>20:00</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>شیفت</label>
+                    <select id="ssShift"><option value="auto">خودکار</option><option value="1">شیفت ۱</option><option value="2">شیفت ۲</option></select>
+                  </div>
+                  <div><button class="btn btn-sm" style="width:100%;" onclick="addSingleSessionAction(this)">ثبت تک‌جلسه</button></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">لیست جلسات شاگرد</div>
+              <div class="table-wrap">
+                <table class="simple">
+                  <thead><tr><th>دوره</th><th>شماره</th><th>تاریخ</th><th>روز</th><th>ساعت</th><th>شیفت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                  <tbody id="studentSessionsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">تاریخچه فریزها</div>
+              <div class="table-wrap">
+                <table class="simple">
+                  <thead><tr><th>شروع فریز</th><th>شروع مجدد</th><th>مدت</th><th>جلسات منتقل‌شده</th><th>دلیل</th><th>تاریخ ثبت</th></tr></thead>
+                  <tbody id="freezeHistoryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== زیرتب ۴: مالی و شهریه شاگرد ===== -->
+          <div id="sub-finance" class="hidden finance-only">
+            <div class="panel">
+              <div class="panel-title">ثبت شهریه جدید برای این شاگرد</div>
+              <div class="grid-4">
+                <div><label>مبلغ کل شهریه (تومان)</label><input id="stFinTotal" type="number" min="0" placeholder="مثلاً 2500000" /></div>
+                <div><label>تخفیف (تومان)</label><input id="stFinDiscount" type="number" min="0" value="0" /></div>
+                <div><label>مبلغ پرداخت‌شده (تومان)</label><input id="stFinPaid" type="number" min="0" placeholder="مثلاً 1500000" /></div>
+                <div>
+                  <label>روش پرداخت</label>
+                  <select id="stFinMethod">
+                    <option value="کارت‌خوان">کارت‌خوان</option>
+                    <option value="کارت‌به‌کارت">کارت‌به‌کارت</option>
+                    <option value="نقدی">نقدی</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-3" style="margin-top:10px;align-items:end;">
+                <div><label>تاریخ پرداخت (خالی = امروز)</label><input id="stFinDate" placeholder="1405/10/03" /></div>
+                <div><label>سررسید قسط بعدی (اختیاری)</label><input id="stFinDue" placeholder="1405/10/15" /></div>
+                <div><label>توضیحات</label><input id="stFinNotes" placeholder="مثلاً شهریه دوره جدید" /></div>
+              </div>
+              <div style="margin-top:12px;">
+                <button class="btn" onclick="submitTuitionPayment(this, true)">ثبت پرداخت شهریه</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">سوابق شهریه و بدهی این شاگرد</div>
+              <div class="table-wrap">
+                <table class="simple">
+                  <thead><tr><th>دوره</th><th>تاریخ</th><th>کل شهریه</th><th>تخفیف</th><th>پرداختی</th><th>مانده بدهی</th><th>روش</th><th>عملیات</th></tr></thead>
+                  <tbody id="studentFinanceBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= تب مالی و شهریه ================= -->
+  <section id="tab-finance" class="hidden finance-only">
+    <div class="panel">
+      <div class="panel-title">
+        <span>مدیریت مالی، شهریه و بدهکاران</span>
+        <div class="row-actions" style="align-items:center;">
+          <input id="finMonthFilter" placeholder="فیلتر ماه (مثلاً 1405/10)" style="width:175px;padding:6px 10px;font-size:12px;" />
+          <button class="btn btn-ghost btn-sm" onclick="loadFinanceTab()">اعمال فیلتر</button>
+          <button class="btn btn-sm" onclick="exportFinanceReport(this)">گزارش مالی A4</button>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="stat-box"><div class="lbl">کل دریافتی (تومان)</div><div class="val mono" id="finIncome">0</div></div>
+        <div class="stat-box"><div class="lbl">مانده بدهی شاگردان</div><div class="val mono" id="finDebt" style="color:#ff9b98;">0</div><div class="sub" id="finDebtorsCount"></div></div>
+        <div class="stat-box expenses-only hidden"><div class="lbl">هزینه‌های باشگاه</div><div class="val mono" id="finExpenses">0</div></div>
+        <div class="stat-box expenses-only hidden"><div class="lbl">سود خالص</div><div class="val mono" id="finProfit" style="color:var(--ok);">0</div></div>
+      </div>
+      <div id="finMethodStrip" class="muted-sm" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-title">ثبت سریع شهریه شاگرد</div>
+        <div style="display:grid;gap:10px;">
+          <div>
+            <label>انتخاب شاگرد</label>
+            <select id="finStudentSelect"></select>
+          </div>
+          <div class="grid-3">
+            <div><label>مبلغ کل (تومان)</label><input id="finTotal" type="number" min="0" placeholder="2500000" /></div>
+            <div><label>تخفیف</label><input id="finDiscount" type="number" min="0" value="0" /></div>
+            <div><label>پرداختی الان</label><input id="finPaid" type="number" min="0" placeholder="2500000" /></div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label>روش پرداخت</label>
+              <select id="finMethod">
+                <option value="کارت‌خوان">کارت‌خوان</option>
+                <option value="کارت‌به‌کارت">کارت‌به‌کارت</option>
+                <option value="نقدی">نقدی</option>
+              </select>
+            </div>
+            <div><label>تاریخ (خالی = امروز)</label><input id="finDate" placeholder="1405/10/03" /></div>
+            <div><label>سررسید قسط بعدی</label><input id="finDue" placeholder="اختیاری" /></div>
+          </div>
+          <div><label>توضیحات</label><input id="finNotes" placeholder="توضیحات پرداخت..." /></div>
+          <div><button class="btn" style="width:100%;" onclick="submitTuitionPayment(this, false)">ثبت شهریه</button></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title" style="color:#ff9b98;">لیست بدهکاران فعال (تسویه سریع قسط)</div>
+        <div class="table-wrap">
+          <table class="simple">
+            <thead><tr><th>شاگرد</th><th>مانده (تومان)</th><th>سررسید</th><th>تسویه</th></tr></thead>
+            <tbody id="finDebtorsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">تاریخچه پرداختی‌های شهریه</div>
+      <div class="table-wrap">
+        <table class="simple">
+          <thead><tr><th>تاریخ</th><th>شاگرد</th><th>دوره</th><th>کل</th><th>پرداختی</th><th>مانده</th><th>روش</th><th>عملیات</th></tr></thead>
+          <tbody id="finPaymentsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel expenses-only hidden">
+      <div class="panel-title">ثبت و مدیریت هزینه‌های جاری باشگاه</div>
+      <div class="grid-4" style="margin-bottom:12px;align-items:end;">
+        <div><label>عنوان هزینه</label><input id="expTitle" placeholder="مثلاً اجاره، برق، تعمیر دستگاه" /></div>
+        <div>
+          <label>دسته‌بندی</label>
+          <select id="expCat">
+            <option value="اجاره و قبوض">اجاره و قبوض</option>
+            <option value="تجهیزات و تعمیرات">تجهیزات و تعمیرات</option>
+            <option value="حقوق و پورسانت">حقوق و پورسانت</option>
+            <option value="عمومی">عمومی</option>
+          </select>
+        </div>
+        <div><label>مبلغ (تومان)</label><input id="expAmount" type="number" min="0" placeholder="500000" /></div>
+        <div><label>تاریخ (خالی = امروز)</label><input id="expDate" placeholder="1405/10/03" /></div>
+      </div>
+      <div class="grid-3" style="margin-bottom:14px;align-items:end;">
+        <div>
+          <label>روش پرداخت</label>
+          <select id="expMethod">
+            <option value="کارت‌به‌کارت">کارت‌به‌کارت</option>
+            <option value="کارت‌خوان">کارت‌خوان</option>
+            <option value="نقدی">نقدی</option>
+          </select>
+        </div>
+        <div><label>توضیحات</label><input id="expNotes" placeholder="توضیحات اختیاری" /></div>
+        <div><button class="btn" style="width:100%;" onclick="submitGymExpense(this)">ثبت هزینه</button></div>
+      </div>
+      <div class="table-wrap">
+        <table class="simple">
+          <thead><tr><th>تاریخ</th><th>عنوان</th><th>دسته</th><th>مبلغ (تومان)</th><th>روش</th><th>حذف</th></tr></thead>
+          <tbody id="finExpensesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= تب ۴: مدیریت تعطیلات رسمی ================= -->
+  <section id="tab-holidays" class="hidden">
+    <div id="holidayAdminPanel" class="panel">
+      <div class="panel-title">
+        <span>افزودن تعطیلی جدید (رسمی یا اختصاصی باشگاه)</span>
+        <button class="btn btn-ghost btn-sm" onclick="resetHolidaysAction(this)">بازیابی تعطیلات پیش‌فرض ۱۴۰۵ تا ۱۴۰۷</button>
+      </div>
+      <div class="grid-3" style="align-items:end;">
+        <div><label>تاریخ شمسی (مثال: 1406/04/10)</label><input id="hDate" placeholder="1406/04/10" /></div>
+        <div><label>عنوان مناسبت / دلیل تعطیلی</label><input id="hTitle" placeholder="تعمیرات باشگاه یا مناسبت رسمی" /></div>
+        <div><button class="btn" style="width:100%;" onclick="addHolidayAction(this)">ثبت تعطیلی</button></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>لیست تعطیلات ثبت‌شده (تأثیر مستقیم روی چیدمان خودکار و فریز)</span>
+        <div class="pill-bar" style="margin:0;">
+          <span class="pill active" onclick="filterHolidays('all', this)">همه</span>
+          <span class="pill" onclick="filterHolidays('1405', this)">۱۴۰۵</span>
+          <span class="pill" onclick="filterHolidays('1406', this)">۱۴۰۶</span>
+          <span class="pill" onclick="filterHolidays('1407', this)">۱۴۰۷</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="simple">
+          <thead><tr><th>تاریخ شمسی</th><th>عنوان تعطیلی</th><th>جلسات ثبت‌شده در این روز</th><th id="thHolidayDel">حذف</th></tr></thead>
+          <tbody id="holidaysBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= تب ۵: کاربران و سطوح دسترسی (RBAC) ================= -->
+  <section id="tab-users" class="hidden">
+    <div class="panel">
+      <div class="panel-title">
+        <span>مدیریت کاربران، مربیان و سطوح دسترسی</span>
+        <button class="btn btn-sm" onclick="openUserModal(null)">+ افزودن کاربر / مربی جدید</button>
+      </div>
+      <div class="muted-sm" style="margin-bottom:14px;">
+        برای هر مربی یا پذیرش می‌توانید دقیقاً تعیین کنید به شاگردان آقا و خانم چه سطح دسترسی داشته باشد (<b>عدم نمایش</b>، <b>پایه و زمان‌بندی</b> یا <b>کامل</b>) و رمز عبور یا وضعیت فعال بودن حساب را تغییر دهید.
+      </div>
+      <div id="usersList"></div>
+    </div>
+  </section>
+
+  <!-- ================= تب ۶: بکاپ، ایمپورت اکسل و گزارش وقایع ================= -->
+  <section id="tab-system" class="hidden">
+    <div class="panel">
+      <div class="panel-title"><span>تنظیمات ماژول‌های فعال برنامه (شخصی‌سازی)</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+        <label class="check-row">
+          <input id="modEnableFinance" type="checkbox" onchange="document.getElementById('modEnableExpenses').disabled = !this.checked; if(!this.checked) document.getElementById('modEnableExpenses').checked = false;" />
+          <span>فعال‌سازی ماژول مالی، شهریه، نوع پرداخت و لیست بدهکاران</span>
+        </label>
+        <label class="check-row" style="margin-right:22px;">
+          <input id="modEnableExpenses" type="checkbox" disabled />
+          <span>فعال‌سازی ثبت هزینه‌های جاری باشگاه و محاسبه سود خالص (اختیاری)</span>
+        </label>
+      </div>
+      <button class="btn btn-sm" onclick="saveModuleSettingsAction(this)">ذخیره و اعمال آنی ماژول‌ها</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-title">
+          <span>بکاپ یکپارچه دیتابیس (VACUUM INTO)</span>
+          <button class="btn btn-sm" onclick="manualBackup(this)">+ گرفتن بکاپ الان</button>
+        </div>
+        <div class="muted-sm" style="margin-bottom:10px;">
+          هنگام ورود، خروج از پنجره برنامه و قبل از ایمپورت یا بازیابی، بکاپ کامل و ضدخرابی ذخیره می‌شود (نگهداری ۳۰ نسخه آخر).
+        </div>
+        <div id="backupDirInfo" class="mono muted-sm" style="color:var(--gold-bright);margin-bottom:12px;direction:ltr;text-align:left;"></div>
+        <div id="backupList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">ایمپورت امن فایل اکسل (.xlsx)</div>
+        <div class="muted-sm" style="margin-bottom:12px;">
+          شیت‌های <b>«شاگردان»</b> و <b>«تاریخچه تمرین»</b> بدون پاک کردن سوابق تمرینی و بدون ایجاد جلسات تکراری وارد می‌شوند.
+        </div>
+        <input id="excelFileInput" type="file" accept=".xlsx,.xls" style="margin-bottom:12px;" />
+        <button class="btn" onclick="uploadExcel(this)">شروع ایمپورت اکسل</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>گزارش وقایع و اقدامات حساس (Audit Log)</span>
+        <button class="btn btn-ghost btn-sm" onclick="loadAuditLogs()">بروزرسانی</button>
+      </div>
+      <div class="table-wrap">
+        <table class="simple">
+          <thead><tr><th>زمان</th><th>کاربر</th><th>عملیات</th><th>مورد</th><th>جزئیات</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= مودال تمدید دوره (با پیش‌نمایش و تیک تعطیلات) ================= -->
+<div id="renewModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="panel-title" style="color:var(--gold-bright);">
+      <span>تمدید دوره — <span id="rnStudentName"></span></span>
+      <button class="btn btn-ghost btn-sm" onclick="closeRenewModal()">بستن</button>
+    </div>
+    <div class="grid-3">
+      <div><label>تاریخ شروع شمسی (خالی = امروز)</label><input id="rnStart" placeholder="1405/10/05" /></div>
+      <div><label>تعداد جلسات</label><input id="rnSessions" type="number" value="12" min="1" /></div>
+      <div><label>نوع برنامه</label><select id="rnProg"><option value="خصوصی">خصوصی</option><option value="عمومی">عمومی</option></select></div>
+      <div><label>الگوی حضور</label><select id="rnPattern"><option value="زوج">زوج</option><option value="فرد">فرد</option></select></div>
+      <div>
+        <label>ساعت تمرین</label>
+        <select id="rnTime">
+          <option>08:00</option><option>09:30</option><option>11:00</option>
+          <option>12:30</option><option>14:00</option><option>15:30</option>
+          <option>17:00</option><option>18:30</option><option>20:00</option>
+        </select>
+      </div>
+      <div><label>اولویت شیفت</label><select id="rnShift"><option value="auto">خودکار</option><option value="1">شیفت ۱</option><option value="2">شیفت ۲</option></select></div>
+    </div>
+    <label class="check-row" style="margin-top:12px;">
+      <input id="rnIncludeHolidays" type="checkbox" />
+      <span>ثبت جلسات این دوره در روزهای تعطیل رسمی هم مجاز باشد</span>
+    </label>
+    <div id="renewPreviewBox" class="preview-box hidden"></div>
+    <div class="row-actions" style="margin-top:16px;">
+      <button class="btn btn-ghost" onclick="previewRenewAction()">پیش‌نمایش جلسات و تداخل‌ها</button>
+      <button class="btn" onclick="confirmRenewAction(this)">تأیید و ثبت تمدید</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= مودال ساخت / ویرایش برنامه تمرینی (پلن ۱، ۲، ۳...) ================= -->
+<div id="planModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card modal-wide">
+    <div class="panel-title" style="color:var(--gold-bright);">
+      <span id="planModalTitle">ساخت برنامه تمرینی جدید</span>
+      <button class="btn btn-ghost btn-sm" onclick="closePlanBuilder()">بستن</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div><label>عنوان برنامه (مثلاً: برنامه هیپرتروفی دوره ۲)</label><input id="plTitle" placeholder="برنامه تمرینی جدید" /></div>
+      <div><label>توضیحات یا هدف مربی (در گزارش A4 هم می‌آید)</label><input id="plNotes" placeholder="تمرکز روی افزایش قدرت اسکوات و کنترل چربی" /></div>
+    </div>
+
+    <div id="planDaysContainer"></div>
+
+    <div class="row-actions" style="margin-top:14px;justify-content:space-between;">
+      <button class="btn btn-ghost" onclick="addPlanDayRow()">+ افزودن روز / پلن جدید (پلن بعدی)</button>
+      <div class="row-actions">
+        <button class="btn btn-ghost" onclick="closePlanBuilder()">انصراف</button>
+        <button class="btn" onclick="savePlanBuilder(this)">ذخیره برنامه تمرینی</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= مودال ساخت / ویرایش کاربر و سطوح دسترسی ================= -->
+<div id="userModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="panel-title" style="color:var(--gold-bright);">
+      <span id="userModalTitle">افزودن کاربر جدید</span>
+      <button class="btn btn-ghost btn-sm" onclick="closeUserModal()">بستن</button>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:12px;">
+      <div><label>نام کاربری (انگلیسی، حداقل ۳ حرف)</label><input id="uUsername" placeholder="مثلاً coach_ali" dir="ltr" /></div>
+      <div><label>نام نمایشی (در منو و گزارش وقایع)</label><input id="uDisplayName" placeholder="مثلاً مربی آقایان" /></div>
+      <div><label>رمز عبور (برای ویرایش خالی بگذارید تا تغییر نکند)</label><input id="uPassword" type="password" placeholder="حداقل ۴ کاراکتر" /></div>
+      <div style="display:flex;align-items:end;padding-bottom:6px;">
+        <label class="check-row"><input id="uActive" type="checkbox" checked /><span>حساب کاربری فعال باشد</span></label>
+      </div>
+    </div>
+
+    <div id="userPermsWrap">
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div>
+          <label>سطح دید شاگردان آقا</label>
+          <select id="uMaleAccess">
+            <option value="none">عدم نمایش (مخفی)</option>
+            <option value="basic">محدود (اطلاعات پایه، تقویم و جلسات)</option>
+            <option value="full">کامل (همه اطلاعات، ترکیب بدنی و تمرین)</option>
+          </select>
+        </div>
+        <div>
+          <label>سطح دید شاگردان خانم</label>
+          <select id="uFemaleAccess">
+            <option value="none">عدم نمایش (مخفی)</option>
+            <option value="basic">محدود (اطلاعات پایه، تقویم و جلسات)</option>
+            <option value="full">کامل (همه اطلاعات، ترکیب بدنی و تمرین)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="perms-grid">
+        <label class="check-row"><input id="uCanStudents" type="checkbox" checked /><span>ثبت، ویرایش و آرشیو شاگردان</span></label>
+        <label class="check-row"><input id="uCanSchedule" type="checkbox" checked /><span>حضور/غیاب، تمدید، فریز و تقویم</span></label>
+        <label class="check-row"><input id="uCanBody" type="checkbox" /><span>مشاهده و ثبت بادی آنالیز (جنسیت‌های کامل)</span></label>
+        <label class="check-row"><input id="uCanWorkouts" type="checkbox" /><span>برنامه و لاگ تمرین (جنسیت‌های کامل)</span></label>
+        <label class="check-row"><input id="uCanReports" type="checkbox" /><span>خروجی گزارش A4 بادی آنالیز</span></label>
+        <label class="check-row"><input id="uCanHolidays" type="checkbox" /><span>مدیریت تعطیلات رسمی باشگاه</span></label>
+        <label class="check-row"><input id="uCanSystem" type="checkbox" /><span>مدیریت کاربران، بکاپ، اکسل و حذف کامل</span></label>
+      </div>
+    </div>
+
+    <div class="row-actions" style="margin-top:18px;justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="closeUserModal()">انصراف</button>
+      <button class="btn" onclick="saveUserModal(this)">ذخیره کاربر و دسترسی‌ها</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= مودال گزارش مدیریتی باشگاه (A4 / PDF) ================= -->
+<div id="mgmtReportModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:520px;">
+    <div class="panel-title" style="color:var(--gold-bright);">
+      <span>تنظیمات گزارش مدیریتی باشگاه (A4 / PDF)</span>
+      <button class="btn btn-ghost btn-sm" onclick="closeMgmtReportModal()">بستن</button>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div>
+        <label>بازه هفته گزارش</label>
+        <select id="mrWeekOffset">
+          <option value="0" selected>هفته جاری (این هفته)</option>
+          <option value="1">هفته آینده</option>
+        </select>
+      </div>
+      <div>
+        <label>نوع خروجی چاپ / PDF</label>
+        <select id="mrTheme">
+          <option value="color" selected>رنگی لوکس (مناسب PDF و ارائه)</option>
+          <option value="bw">سیاه‌وسفید اقتصادی (مناسب چاپ)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+      <label class="check-row">
+        <input id="mrIncKpi" type="checkbox" checked />
+        <span>خلاصه آماری باشگاه (تعداد شاگردان، درصد پرشدگی سالن، تمدیدی‌ها)</span>
+      </label>
+      <label class="check-row">
+        <input id="mrIncCapacity" type="checkbox" checked />
+        <span>نقشه ظرفیت و سانس‌های خالی/پر هفته (مخصوص ثبت‌نام جدید)</span>
+      </label>
+      <label class="check-row">
+        <input id="mrIncStudents" type="checkbox" checked />
+        <span>لیست شاگردان فعال، جلسات باقی‌مانده و تاریخ دقیق تمدید</span>
+      </label>
+      <label class="check-row" style="color:var(--gold-bright);">
+        <input id="mrHideNames" type="checkbox" />
+        <span>حفظ حریم خصوصی در جدول سانس‌ها (فقط نمایش «خالی/تکمیل» بدون نام)</span>
+      </label>
+    </div>
+
+    <div class="row-actions" style="justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="closeMgmtReportModal()">انصراف</button>
+      <button class="btn" onclick="generateMgmtReport(this)">ساخت و باز کردن گزارش A4</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= مودال تسویه قسط شهریه ================= -->
+<div id="installmentModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:420px;">
+    <div class="panel-title" style="color:var(--gold-bright);">
+      <span>ثبت قسط / تسویه بدهی</span>
+      <button class="btn btn-ghost btn-sm" onclick="closeInstallmentModal()">بستن</button>
+    </div>
+    <div id="instStudentLabel" class="muted-sm" style="margin-bottom:12px;"></div>
+    <div style="display:grid;gap:10px;">
+      <div><label>مبلغ پرداختی جدید (تومان)</label><input id="instAmount" type="number" min="1" /></div>
+      <div>
+        <label>روش پرداخت</label>
+        <select id="instMethod">
+          <option value="کارت‌خوان">کارت‌خوان</option>
+          <option value="کارت‌به‌کارت">کارت‌به‌کارت</option>
+          <option value="نقدی">نقدی</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-actions" style="margin-top:16px;justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="closeInstallmentModal()">انصراف</button>
+      <button class="btn" onclick="confirmInstallmentAction(this)">ثبت پرداخت</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= مودال تایید اختصاصی (جایگزین confirm ویندوز) ================= -->
+<div id="confirmModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:440px;">
+    <div class="panel-title" style="color:var(--gold-bright);">تأیید عملیات</div>
+    <div id="confirmModalText" style="font-size:13px;line-height:1.8;margin-bottom:18px;"></div>
+    <div class="row-actions" style="justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="resolveConfirm(false)">انصراف</button>
+      <button id="confirmModalOk" class="btn" onclick="resolveConfirm(true)">تأیید</button>
+    </div>
+  </div>
+</div>
+
+<script src="./report.js"></script>
+<script src="./app.js"></script>
+<script src="whitelabel.js"></script>
+</body>
+</html>
