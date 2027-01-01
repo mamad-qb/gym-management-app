@@ -1,72 +1,41 @@
-\# 🏋️ Arman Gym Management System
+# Gym Management App (White-Label Desktop Suite)
 
+An offline-first, white-label desktop application for private gyms, fitness studios, and personal trainers — built with **Tauri**, **Rust**, and **SQLite**.
 
+Designed for speed, data privacy, and zero monthly cloud fees, it allows any studio to brand the software with its own name, logo, color theme, class schedule, and active modules in minutes.
 
-A lightweight (<5MB), offline-first Windows desktop application built with \*\*Tauri (Rust + JavaScript)\*\* and \*\*SQLite\*\* to replace messy spreadsheets and paper logs in boutique gyms and personal training studios.
+---
 
+## Key Features
 
+- **2-Step White-Label Setup Wizard:** Configure studio name, tagline, custom or auto-generated logo (synced to the taskbar icon), 3-color custom themes or presets, admin PIN, and language/RTL support.
+- **Dynamic Scheduling & Capacity:** Define custom time slots (45, 60, 75, 90, or 120 minutes), per-slot capacity (1 to 20 clients), custom program types, conflict detection, bulk rescheduling, and membership freeze logs.
+- **Client Dossier & Workout Tracking:** Structured multi-day workout plans, quick session logging, automatic 1RM (Epley) & volume calculations, and interactive SVG progression charts.
+- **Body Composition Analytics:** Track weight, SMM, PBF, visceral fat, waist circumference, BMI, and WHtR with reference gauges and trend charts.
+- **Modular Finance & Expenses (Optional):** Toggleable tuition tracking, installment/debt management, payment method breakdowns, and gym expense logging.
+- **A4 Print-Ready PDF Reports:** Branded, offline-font A4 reports (color & economical B&W modes) for Body Analysis, Client Schedules, Studio Management/Capacity, and Finance.
+- **Security & Reliability:** PBKDF2-HMAC-SHA256 password hashing, role-based access control (RBAC), audit logs, NTP/offline clock-tampering protection, Excel import, and automatic SQLite `VACUUM INTO` backups.
+- **Smart Holiday Management:** Built-in holiday calendar with bulk AI-assisted CSV/text import.
 
-\## 🎯 The Problem
+---
 
-Small and medium-sized gyms often struggle with bloated, expensive cloud ERPs or fragmented Excel sheets for tracking student schedules, attendance, body composition, workout progress, and tuition payments.
+## Tech Stack
 
+- **Backend:** Rust, Tauri v2, SQLite (`rusqlite` with WAL mode)
+- **Frontend:** Vanilla JavaScript, HTML5, CSS3 (zero heavy framework overhead)
+- **Security:** PBKDF2-HMAC-SHA256, Role-Based Access Control (RBAC)
 
+---
 
-\## 💡 The Solution
+## Getting Started (Development)
 
-An ultra-fast, local-first desktop app with zero monthly server costs, automated conflict-free scheduling, and instant A4 printable PDF/HTML reports.
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v18+)
+- [Rust & Cargo](https://www.rust-lang.org/tools/install)
 
-
-
-\### ✨ Key Features
-
-\- \*\*Smart Scheduling \& Conflict Engine:\*\* Weekly calendar grid, automated session planning, Jalali (Persian) calendar support, holiday skipping, bulk rescheduling, and membership freeze management.
-
-\- \*\*Role-Based Access Control (RBAC):\*\* Fine-grained permissions per coach/staff, including gender-based visibility and audit logs.
-
-\- \*\*Workout \& Body Analytics:\*\* Multi-day workout plan builder, quick batch logging, 1RM estimation, and interactive SVG progress charts (Weight, SMM, PBF, Waist, Visceral Fat).
-
-\- \*\*Modular Finance \& Tuition:\*\* Toggleable financial module for tuition tracking, installments, debtor lists, payment method breakdowns, and optional gym expenses.
-
-\- \*\*One-Click A4 Reports:\*\* Print-ready HTML/PDF reports for individual body analytics, student schedules, management capacity overviews, and financial summaries.
-
-\- \*\*Safe Local Storage:\*\* Integrated SQLite database with automated `VACUUM INTO` backups on startup/exit and safe Excel (`.xlsx`) import.
-
-
-
-\## 🛠️ Tech Stack
-
-\- \*\*Core / Backend:\*\* Rust, Tauri v2, SQLite (`rusqlite`)
-
-\- \*\*Frontend:\*\* Vanilla JavaScript, HTML5, CSS3 (Zero heavy frameworks)
-
-\- \*\*Installer:\*\* Windows NSIS (<5MB via WebView2 bootstrapper)
-
-
-
-\## 🚀 Running Locally
-
+### Run Locally
 ```bash
-
+git clone [https://github.com/mamad-qb/gym-management-app.git](https://github.com/mamad-qb/gym-management-app.git)
+cd gym-management-app
 npm install
-
 npm run tauri dev
-
-```
-
-
-
-To build the production installer:
-
-```bash
-
-npm run tauri build
-
-```
-
-
-
-\---
-
-\*Designed \& built by Mohammad Ghorbanzadeh Bahadori — Industrial Engineer \& Vibe Coder.\*
-
